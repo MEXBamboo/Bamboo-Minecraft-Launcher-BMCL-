@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: 'Segoe UI', sans-serif; width:100vw; height:100vh; overflow:hidden; user-select:none; position:relative; background-size:cover; background-position:center; transition:background 0.5s; }
+#bmcl-title { position:absolute; top:10px; left:20px; font-size:28px; font-weight:bold; color:white; z-index:50; text-shadow:2px 2px 4px rgba(0,0,0,0.5); }
+#theme-btn { position:absolute; bottom:15px; left:15px; background:rgba(0,0,0,0.4); color:white; border:1px solid rgba(255,255,255,0.5); border-radius:6px; padding:6px 12px; cursor:pointer; z-index:50; font-size:14px; }
+.float-btn { position:absolute; width:80px; height:80px; border-radius:50%; border:none; font-size:32px; font-weight:bold; cursor:pointer; box-shadow:0 4px 15px rgba(0,0,0,0.3); transition:box-shadow 0.2s,transform 0.1s; z-index:100; display:flex; align-items:center; justify-content:center; color:#2c3e50; }
+.float-btn:hover { box-shadow:0 6px 20px rgba(0,0,0,0.5); transform:scale(1.05); }
+.float-btn:active { transform:scale(0.95); }
+#quit-btn { position:absolute; top:15px; right:15px; width:40px; height:40px; border-radius:50%; background:rgba(200,200,200,0.3); border:1px solid rgba(255,255,255,0.5); color:#fff; font-size:24px; cursor:pointer; z-index:300; display:flex; align-items:center; justify-content:center; transition:0.2s; }
+#quit-btn:hover { background:rgba(255,100,100,0.6); }
+#panel-container { position:fixed; top:0; left:0; right:0; bottom:0; display:none; align-items:center; justify-content:center; z-index:200; background:rgba(20,20,30,0.95); }
+#panel-container.active { display:flex; }
+.panel-content { background:#313244; border-radius:16px; padding:30px; width:550px; max-height:80vh; overflow-y:auto; color:#cdd6f4; box-shadow:0 8px 30px rgba(0,0,0,0.5); }
+h2 { color:#cba6f7; margin-bottom:20px; }
+button.primary { background:#cba6f7; border:none; padding:10px 20px; border-radius:8px; color:#1e1e2e; font-weight:bold; cursor:pointer; margin:5px; }
+select, input[type="text"], input[type="color"] { padding:8px; border-radius:6px; border:none; margin:5px; }
+.progress-bar { width:100%; height:20px; background:#45475a; border-radius:10px; overflow:hidden; margin:10px 0; }
+.progress-fill { height:100%; background:#a6e3a1; width:0%; transition:width 0.3s; }
+.back-btn { background:transparent; border:2px solid #cba6f7; color:#cba6f7; padding:8px 16px; border-radius:8px; cursor:pointer; float:right; }
+.tab-container { margin-top:10px; }
+.tab-btn { background:#585b70; border:none; padding:8px 16px; border-radius:6px 6px 0 0; cursor:pointer; margin-right:2px; }
+.tab-btn.active { background:#cba6f7; color:#1e1e2e; }
+.tab-content { display:none; background:#45475a; padding:15px; border-radius:0 8px 8px 8px; }
+.tab-content.active { display:block; }
+#log-area { background:#111; padding:10px; height:100px; overflow-y:auto; font-family:monospace; font-size:12px; margin-top:10px; border-radius:6px; }
+#js-error { position:absolute; top:0; left:0; z-index:9999; background:rgba(255,0,0,0.85); color:white; padding:5px; font-size:12px; max-height:80px; overflow-y:auto; display:none; }
+.setting-row { margin-bottom:15px; display:flex; align-items:center; gap:10px; }
+.setting-row label { min-width:80px; }
+#jvm-args { background:#45475a; color:#cdd6f4; border:1px solid #585b70; border-radius:6px; padding:8px; font-family:monospace; width:100%; }
+#jvm-args:disabled { opacity:0.6; cursor:not-allowed; }
+button {
+    background: #585b70;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 10px;
+    color: #cdd6f4;
+    cursor: pointer;
+    margin: 5px;
+    transition: background 0.2s;
+}
+button:hover {
+    background: #737994;
+}
+button.primary {
+    background: #cba6f7;
+    color: #1e1e2e;
+    font-weight: bold;
+}
+button.primary:hover {
+    background: #b392f0;
+}
+button.back-btn {
+    background: transparent;
+    border: 2px solid #cba6f7;
+    color: #cba6f7;
+}
+button.back-btn:hover {
+    background: rgba(203, 166, 247, 0.2);
+}
+</style>
+</head>
+<body id="main-body">
+<div id="js-error"></div>
+<div id="bmcl-title">BMCL</div>
+<button id="quit-btn">✕</button>
+<button id="theme-btn" onclick="openTheme()">🎨 主题</button>
+
+<button class="float-btn" id="btn-play" style="left:50px;">▶</button>
+<button class="float-btn" id="btn-download" style="left:150px;">⬇</button>
+<button class="float-btn" id="btn-resource" style="left:250px;">📦</button>
+<button class="float-btn" id="btn-account" style="left:350px;">👤</button>
+<button class="float-btn" id="btn-settings" style="left:450px;">⚙️</button>
+
+<div id="panel-container">
+    <div id="panel-play" class="panel-content" style="display:none;">
+        <button class="back-btn" onclick="closePanel()">✕ 关闭</button>
+        <h2>🎮 开始游戏</h2>
+        <div>
+            <label>游戏目录:</label>
+            <input type="text" id="game-dir" style="width:60%;"/>
+            <button onclick="browseGameDir()">浏览</button>
+            <button onclick="useOfficialDir()">官方目录</button>
+            <button onclick="scanVersions()">扫描</button>
+        </div>
+        <label>选择版本:</label>
+        <select id="version-select"></select>
+        <button class="primary" onclick="launchGame()">启动游戏</button>
+        <div id="log-area"></div>
+    </div>
+    <div id="panel-download" class="panel-content" style="display:none;">
+        <button class="back-btn" onclick="closePanel()">✕ 关闭</button>
+        <h2>⬇️ 下载管理</h2>
+        <div>速度: <span id="download-speed">0</span> kbit/s | 已下载: <span id="download-size">0 B</span></div>
+        <button onclick="cancelDownload()">中断</button>
+        <button onclick="retryDownload()">重试</button>
+        <h3>下载历史</h3>
+        <div id="history-list"></div>
+    </div>
+    <div id="panel-resource" class="panel-content" style="display:none;">
+        <button class="back-btn" onclick="closePanel()">✕ 关闭</button>
+        <h2>📦 资源管理</h2>
+        <div class="tab-container">
+            <button class="tab-btn active" onclick="switchResourceTab('game', event)">下载游戏本体</button>
+            <button class="tab-btn" onclick="switchResourceTab('mods', event)">下载资源</button>
+        </div>
+        <div id="tab-game" class="tab-content active">
+            <p>从 Mojang 下载原版 Minecraft</p>
+            <input type="text" id="official-version-input" placeholder="版本号，如 1.20.1"/>
+            <button onclick="downloadOfficial()">下载</button>
+            <div id="game-download-log"></div>
+        </div>
+        <div id="tab-mods" class="tab-content">
+            <label>模组源:</label>
+            <select id="mod-source">
+                <option value="curseforge">CurseForge</option>
+                <option value="modrinth">Modrinth</option>
+                <option value="mcmod">MCMOD.CN</option>
+            </select>
+            <div>
+                <label>下载目录:</label>
+                <input type="text" id="mod-dir" style="width:60%;"/>
+                <button onclick="browseModDir()">浏览</button>
+            </div>
+            <p>模组/光影/材质包/整合包搜索（开发中）</p>
+        </div>
+    </div>
+    <div id="panel-account" class="panel-content" style="display:none;">
+        <button class="back-btn" onclick="closePanel()">✕ 关闭</button>
+        <h2>👤 账户</h2>
+        <button onclick="addOffline()">创建离线账户</button>
+        <button onclick="microsoftLogin()">微软登录（开发中）</button>
+        <div>当前账户: <span id="current-account"></span></div>
+    </div>
+    <div id="panel-theme" class="panel-content" style="display:none;">
+        <button class="back-btn" onclick="closePanel()">✕ 关闭</button>
+        <h2>🎨 主题设置</h2>
+        <div>
+            <label>背景类型:</label>
+            <select id="theme-type" onchange="toggleThemeType()">
+                <option value="color">纯色</option>
+                <option value="image">图片</option>
+            </select>
+        </div>
+        <div id="theme-color-section">
+            <label>背景颜色:</label>
+            <input type="color" id="theme-color" value="#667eea"/>
+        </div>
+        <div id="theme-image-section" style="display:none;">
+            <label>背景图片:</label>
+            <button onclick="browseImage()">选择图片</button>
+            <span id="image-path"></span>
+        </div>
+        <div>
+            <label>按钮颜色:</label>
+            <input type="color" id="btn-color" value="#add8e6"/>
+        </div>
+        <button class="primary" onclick="saveTheme()">保存主题</button>
+    </div>
+    <div id="panel-settings" class="panel-content" style="display:none;">
+        <button class="back-btn" onclick="closePanel()">✕ 关闭</button>
+        <h2>⚙️ 设置</h2>
+        <div class="tab-container">
+            <button class="tab-btn active" onclick="switchSettingsTab('general', event)">一般</button>
+            <button class="tab-btn" onclick="switchSettingsTab('advanced', event)">高级</button>
+        </div>
+        <div id="tab-general" class="tab-content active">
+        <div class="setting-row">
+            <label>Java 路径：</label>
+            <input type="text" id="java-path" style="width:60%;" placeholder="自动检测或浏览"/>
+            <button onclick="browseJavaPath()">浏览</button>
+            <button onclick="autoDetectJava()">自动检测</button>
+        </div>
+            <div class="setting-row">
+                <label>窗口大小：</label>
+                <select id="window-size">
+                    <option value="800x600">800×600</option>
+                    <option value="1024x768">1024×768</option>
+                    <option value="1280x720">1280×720</option>
+                    <option value="1920x1080">1920×1080</option>
+                </select>
+            </div>
+            <div class="setting-row">
+                <label>允许拖动窗口：</label>
+                <input type="checkbox" id="allow-drag" checked/>
+            </div>
+            <div class="setting-row">
+                <label>开机自启：</label>
+                <input type="checkbox" id="auto-start"/>
+            </div>
+            <div class="setting-row">
+                <label>版本隔离：</label>
+                <input type="checkbox" id="version-isolation" checked/>
+                <span style="color: #fab387; font-size: 0.9em;">(实验性功能，可能会引起不可逆问题)</span>
+            </div>
+            <button class="primary" onclick="saveGeneralSettings()">保存一般设置</button>
+        </div>
+        <div id="tab-advanced" class="tab-content">
+            <div class="setting-row">
+                <label>最大内存：</label>
+                <input type="text" id="max-memory" value="2G" style="width:100px;"/>
+            </div>
+            <div class="setting-row">
+                <input type="checkbox" id="enable-jvm-args" onchange="toggleJvmArgs()"/>
+                <label>自定义 JVM 参数（谨慎修改）</label>
+            </div>
+            <div class="setting-row">
+                <textarea id="jvm-args" rows="6" disabled></textarea>
+            </div>
+            <button class="primary" onclick="saveAdvancedSettings()">保存高级设置</button>
+        </div>
+    </div>
+</div>
+
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script>
+(function(){
+    var errDiv = document.getElementById('js-error');
+    window.onerror = function(msg,url,line){ errDiv.style.display='block'; errDiv.innerHTML+='错误: '+msg+' (行 '+line+')<br>'; return true; };
+    window.addEventListener('unhandledrejection', function(e){ errDiv.style.display='block'; errDiv.innerHTML+='未处理的 Promise 错误: '+e.reason+'<br>'; });
+})();
+
+(function(){
+    "use strict";
+    var BACKEND = window.location.origin;
+    var ws = null;
+    var bridge = null;
+    var currentGameDir = '';
+    var currentTheme = { type:'color', color:'#667eea', image:'', button_color:'#add8e6' };
+
+    document.getElementById('quit-btn').addEventListener('click',function(e){ e.preventDefault(); quitApp(); });
+
+    window.quitApp = function(){
+        if(bridge && typeof bridge.quitApp === 'function'){ bridge.quitApp(); return; }
+        fetch('/api/quit',{method:'POST'}).catch(function(){ window.close(); });
+    };
+
+    window.closePanel = function(){ document.getElementById('panel-container').classList.remove('active'); };
+
+    function initBridge(){
+        if(typeof QWebChannel !== 'undefined' && window.qt && window.qt.webChannelTransport){
+            new QWebChannel(qt.webChannelTransport, function(channel){
+                if(channel && channel.objects) bridge = channel.objects.bridge;
+            });
+        }
+    }
+    initBridge();
+
+    async function api(path, options){
+        options = options || {};
+        var res = await fetch(BACKEND+path, options);
+        if(!res.ok) throw new Error(await res.text());
+        return await res.json();
+    }
+
+    function connectWS(){
+        if(ws){ ws.close(); ws=null; }
+        ws = new WebSocket(BACKEND.replace('http','ws')+'/ws');
+        ws.onmessage = function(e){
+            var msg = JSON.parse(e.data);
+            if(msg.type==='game_log'){
+                var log = document.getElementById('log-area');
+                if(log){ log.innerHTML += msg.line+'<br>'; log.scrollTop = log.scrollHeight; }
+            }else if(msg.type==='download_progress'){
+                var sizeEl = document.getElementById('download-size');
+                if(sizeEl) sizeEl.textContent = formatBytes(msg.downloaded_bytes || 0);
+                var speedEl = document.getElementById('download-speed');
+                if(speedEl) speedEl.textContent = msg.speed || 0;
+            }else if(msg.type==='download_start'){
+                document.getElementById('download-size').textContent = '0 B';
+            }else if(msg.type==='download_complete'){
+                alert('下载完成' + (msg.failed && msg.failed.length ? '，失败文件：'+msg.failed.join(', ') : ''));
+                loadHistory();
+            }else if(msg.type==='download_cancelled'){
+                alert('下载已取消');
+            }
+        };
+        ws.onclose = function(){ setTimeout(connectWS,3000); };
+    }
+
+    function formatBytes(bytes){
+        if(bytes < 1024) return bytes + ' B';
+        else if(bytes < 1024*1024) return (bytes/1024).toFixed(1) + ' KB';
+        else return (bytes/(1024*1024)).toFixed(2) + ' MB';
+    }
+
+    (function(){
+        var btns = document.querySelectorAll('.float-btn');
+        if(!btns.length) return;
+        var pinned = new Set(), dragging = null, dragStartX=0, dragStartY=0, dragOffset={x:0,y:0}, gravity=200, velocities=new Map(), lastTime=null;
+        function init(){
+            btns.forEach(function(btn){
+                var rect = btn.getBoundingClientRect();
+                btn.style.left = rect.left+'px'; btn.style.top = '-80px'; btn.style.transition='none';
+                velocities.set(btn,0);
+                btn.addEventListener('mousedown', onMouseDown); btn.addEventListener('touchstart', onTouchStart, {passive:false});
+            });
+            window.addEventListener('mousemove', onMouseMove); window.addEventListener('mouseup', onMouseUp);
+            window.addEventListener('touchmove', onTouchMove, {passive:false}); window.addEventListener('touchend', onTouchEnd);
+            requestAnimationFrame(animate);
+        }
+        function animate(now){
+            if(!lastTime) lastTime=now;
+            var dt = Math.min((now-lastTime)/1000,0.1); lastTime=now;
+            btns.forEach(function(btn){
+                if(dragging===btn || pinned.has(btn)) return;
+                var vy = velocities.get(btn)||0;
+                var y = parseFloat(btn.style.top)||-80;
+                vy += gravity*dt; y += vy*dt;
+                var maxY = window.innerHeight-80;
+                if(y>=maxY){ y=maxY; vy=0; }
+                btn.style.top = y+'px'; velocities.set(btn,vy);
+            });
+            requestAnimationFrame(animate);
+        }
+        function startDrag(btn,cx,cy){
+            dragging=btn;
+            var rect = btn.getBoundingClientRect();
+            dragOffset.x=cx-rect.left; dragOffset.y=cy-rect.top;
+            dragStartX=cx; dragStartY=cy;
+            velocities.set(btn,0); btn.style.zIndex=1000;
+        }
+        function onMouseDown(e){ startDrag(e.currentTarget,e.clientX,e.clientY); e.preventDefault(); }
+        function onTouchStart(e){ var t=e.touches[0]; startDrag(e.currentTarget,t.clientX,t.clientY); e.preventDefault(); }
+        function onMouseMove(e){ if(dragging) moveDrag(e.clientX,e.clientY); }
+        function onTouchMove(e){ if(dragging){ moveDrag(e.touches[0].clientX, e.touches[0].clientY); e.preventDefault(); } }
+        function moveDrag(cx,cy){
+            var x = cx-dragOffset.x, y = cy-dragOffset.y;
+            x = Math.max(0, Math.min(window.innerWidth-80, x));
+            y = Math.max(0, Math.min(window.innerHeight-80, y));
+            dragging.style.left = x+'px'; dragging.style.top = y+'px';
+        }
+        function onMouseUp(e){
+            if(!dragging) return;
+            var dx=e.clientX-dragStartX, dy=e.clientY-dragStartY;
+            if(Math.abs(dx)<5 && Math.abs(dy)<5) triggerBtn(dragging.id);
+            else pinned.add(dragging);
+            dragging.style.zIndex=100; dragging=null;
+        }
+        function onTouchEnd(e){ if(!dragging) return; pinned.add(dragging); dragging.style.zIndex=100; dragging=null; }
+        function triggerBtn(id){
+            switch(id){
+                case 'btn-play': openPanel('panel-play'); break;
+                case 'btn-download': openPanel('panel-download'); break;
+                case 'btn-resource': openPanel('panel-resource'); break;
+                case 'btn-account': openPanel('panel-account'); break;
+                case 'btn-settings': openPanel('panel-settings'); break;
+            }
+        }
+        init();
+    })();
+
+    function openPanel(panelId){
+        document.getElementById('panel-container').classList.add('active');
+        var panels = document.querySelectorAll('.panel-content');
+        for(var i=0;i<panels.length;i++) panels[i].style.display='none';
+        var panel = document.getElementById(panelId);
+        if(panel) panel.style.display='block';
+        if(panelId==='panel-play') loadLocalVersions();
+        else if(panelId==='panel-download') loadHistory();
+        else if(panelId==='panel-theme') loadTheme();
+        else if(panelId==='panel-settings') loadSettings();
+    }
+    window.openPanel = openPanel;
+
+    window.browseGameDir = async function(){
+        if(!bridge) return alert('文件对话框不可用');
+        var path = await bridge.openDirectoryDialog();
+        if(path){ document.getElementById('game-dir').value=path; currentGameDir=path; scanVersions(); saveConfig(); }
+    };
+    window.useOfficialDir = async function(){
+        var status = await api('/api/status');
+        document.getElementById('game-dir').value = status.official_mc_dir;
+        currentGameDir = status.official_mc_dir;
+        scanVersions();
+    };
+    window.scanVersions = async function(){
+        var dir = document.getElementById('game-dir').value || currentGameDir;
+        if(!dir) return;
+        var data = await api('/api/versions?directory='+encodeURIComponent(dir));
+        var sel = document.getElementById('version-select');
+        sel.innerHTML = '';
+        if(data.installed.length===0){ sel.appendChild(new Option('未找到版本','')); }
+        else{ data.installed.forEach(function(v){ sel.appendChild(new Option(v.id,v.id)); }); }
+    };
+    async function loadLocalVersions(){
+        var status = await api('/api/status');
+        document.getElementById('game-dir').value = status.config.game_dir;
+        currentGameDir = status.config.game_dir;
+        scanVersions();
+    }
+window.launchGame = async function(){
+    var sel = document.getElementById('version-select');
+    if(!sel.value) return alert('请选择版本');
+    var versionId = sel.value.trim();  // ← 加 .trim()
+    var accounts = await api('/api/accounts');
+    if(!accounts.length) return alert('请先创建账户');
+
+    var gameDirInput = document.getElementById('game-dir');
+    var gameDir = gameDirInput ? gameDirInput.value : '';
+    if (!gameDir) gameDir = currentGameDir;
+    if (!gameDir) {
+        var status = await api('/api/status');
+        gameDir = status.config.game_dir;
+    }
+
+    await api('/api/launch', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            version_id: versionId,
+            account_id: accounts[0].id,
+            game_dir: gameDir
+        })
+    });
+};
+    async function saveConfig(){
+        await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({game_dir:document.getElementById('game-dir').value})});
+    }
+
+    window.cancelDownload = async function(){ await api('/api/download/cancel',{method:'POST'}); };
+    window.retryDownload = function(){};
+    async function loadHistory(){
+        var history = await api('/api/download/history');
+        var list = document.getElementById('history-list');
+        if(list) list.innerHTML = history.map(function(h){ return '<div>'+h.version+' - '+h.status+' - '+new Date(h.time).toLocaleString()+'</div>'; }).join('');
+    }
+
+    window.switchResourceTab = function(tab, evt){
+        var tabBtns = document.querySelectorAll('#panel-resource .tab-btn');
+        for(var i=0;i<tabBtns.length;i++) tabBtns[i].classList.remove('active');
+        var contents = document.querySelectorAll('#panel-resource .tab-content');
+        for(var i=0;i<contents.length;i++) contents[i].classList.remove('active');
+        if(evt && evt.target) evt.target.classList.add('active');
+        document.getElementById('tab-'+tab).classList.add('active');
+    };
+    window.downloadOfficial = async function(){
+        var ver = document.getElementById('official-version-input').value.trim();
+        if(!ver) return alert('请输入版本号');
+        await api('/api/versions/install_official',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version_id:ver,game_dir:currentGameDir})});
+        document.getElementById('game-download-log').innerHTML = '下载已开始';
+    };
+    window.browseModDir = async function(){
+        if(!bridge) return alert('文件对话框不可用');
+        var path = await bridge.openDirectoryDialog();
+        if(path) document.getElementById('mod-dir').value = path;
+    };
+
+    window.addOffline = async function(){
+        var name = prompt('请输入离线用户名:');
+        if(!name) return;
+        await api('/api/accounts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'offline',data:{username:name}})});
+        updateAccountDisplay();
+    };
+    window.microsoftLogin = function(){ alert('微软登录开发中'); };
+    async function updateAccountDisplay(){
+        var accounts = await api('/api/accounts');
+        var span = document.getElementById('current-account');
+        if(span) span.textContent = accounts.length ? accounts[0].username : '无';
+    }
+
+    window.openTheme = function(){ openPanel('panel-theme'); };
+    async function loadTheme(){
+        var status = await api('/api/status');
+        var t = status.config.theme;
+        currentTheme = { type:t.type||'color', color:t.color||'#667eea', image:t.image||'', button_color:t.button_color||'#add8e6' };
+        document.getElementById('theme-type').value = currentTheme.type;
+        document.getElementById('theme-color').value = currentTheme.color;
+        document.getElementById('btn-color').value = currentTheme.button_color;
+        toggleThemeType();
+        applyTheme();
+    }
+    window.toggleThemeType = function(){
+        var type = document.getElementById('theme-type').value;
+        document.getElementById('theme-color-section').style.display = type==='color'?'block':'none';
+        document.getElementById('theme-image-section').style.display = type==='image'?'block':'none';
+    };
+    window.browseImage = async function(){
+        if(!bridge) return alert('图片选择不可用');
+        var path = await bridge.openImageDialog();
+        if(path){
+            var imgUrl = 'file:///' + path.replace(/\\\\/g,'/').replace(/#/g,'%23');
+            document.getElementById('image-path').textContent = path;
+            currentTheme.image = path;
+            document.body.style.backgroundImage = 'url('+imgUrl+')';
+            document.body.style.backgroundSize = 'cover';
+            document.body.style.backgroundColor = '';
+        }
+    };
+    window.saveTheme = async function(){
+        currentTheme.type = document.getElementById('theme-type').value;
+        currentTheme.color = document.getElementById('theme-color').value;
+        currentTheme.button_color = document.getElementById('btn-color').value;
+        await api('/api/theme',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(currentTheme)});
+        applyTheme(); closePanel();
+    };
+    function applyTheme(){
+        var btns = document.querySelectorAll('.float-btn');
+        for(var i=0;i<btns.length;i++) btns[i].style.backgroundColor = currentTheme.button_color;
+        if(currentTheme.type==='color'){
+            document.body.style.backgroundImage = '';
+            document.body.style.backgroundColor = currentTheme.color;
+        }else if(currentTheme.image){
+            var imgUrl = 'file:///' + currentTheme.image.replace(/\\\\/g,'/').replace(/#/g,'%23');
+            document.body.style.backgroundImage = 'url('+imgUrl+')';
+            document.body.style.backgroundSize = 'cover';
+            document.body.style.backgroundColor = '';
+        }
+    }
+
+    // ========== 设置面板 ==========
+    window.switchSettingsTab = function(tab, evt) {
+        var tabBtns = document.querySelectorAll('#panel-settings .tab-btn');
+        for (var i=0; i<tabBtns.length; i++) tabBtns[i].classList.remove('active');
+        var contents = document.querySelectorAll('#panel-settings .tab-content');
+        for (var i=0; i<contents.length; i++) contents[i].classList.remove('active');
+        if (evt && evt.target) evt.target.classList.add('active');
+        document.getElementById('tab-' + tab).classList.add('active');
+    };
+
+    async function loadSettings() {
+        try {
+            var status = await api('/api/status');
+            var cfg = status.config;
+            document.getElementById('java-path').value = cfg.java_path || '';
+            document.getElementById('max-memory').value = cfg.max_memory || '2G';
+            document.getElementById('jvm-args').value = cfg.jvm_args || '';
+            var hasJvm = cfg.jvm_args && cfg.jvm_args.trim() !== '';
+            document.getElementById('enable-jvm-args').checked = hasJvm;
+            toggleJvmArgs();
+            var size = cfg.window_size || '800x600';
+            document.getElementById('window-size').value = size;
+            document.getElementById('allow-drag').checked = cfg.allow_drag !== false;
+            document.getElementById('auto-start').checked = cfg.auto_start || false;
+            document.getElementById('version-isolation').checked = cfg.version_isolation !== false;
+        } catch(e) {}
+    }
+
+    window.browseJavaPath = async function() {
+        if (!bridge) return alert('文件对话框不可用');
+        var path = await bridge.openFileDialog();
+        if (path) { document.getElementById('java-path').value = path; }
+    };
+
+    window.toggleJvmArgs = function() {
+        var enabled = document.getElementById('enable-jvm-args').checked;
+        document.getElementById('jvm-args').disabled = !enabled;
+    };
+
+    window.saveGeneralSettings = async function() {
+        var javaPath = document.getElementById('java-path').value;
+        var windowSize = document.getElementById('window-size').value;
+        var allowDrag = document.getElementById('allow-drag').checked;
+        var autoStart = document.getElementById('auto-start').checked;
+        var versionIsolation = document.getElementById('version-isolation').checked;
+        await api('/api/config', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                java_path: javaPath,
+                window_size: windowSize,
+                allow_drag: allowDrag,
+                auto_start: autoStart,
+                version_isolation: versionIsolation
+            })
+        });
+        alert('一般设置已保存');
+    };
+
+    window.saveAdvancedSettings = async function() {
+        var maxMemory = document.getElementById('max-memory').value;
+        var jvmArgs = document.getElementById('enable-jvm-args').checked ? document.getElementById('jvm-args').value : '';
+        await api('/api/config', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                max_memory: maxMemory,
+                jvm_args: jvmArgs
+            })
+        });
+        alert('高级设置已保存');
+    };
+
+    window.addEventListener('load',function(){
+        connectWS();
+        updateAccountDisplay();
+        api('/api/status').then(function(status){
+            var t = status.config.theme;
+            currentTheme = { type:t.type||'color', color:t.color||'#667eea', image:t.image||'', button_color:t.button_color||'#add8e6' };
+            applyTheme();
+        }).catch(function(){});
+    });
+})();
+</script>
+</body>
+</html>

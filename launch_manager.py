@@ -66,10 +66,9 @@ class LaunchManager:
     async def launch(self, version_id, account, game_dir_str=None):
         target = Path(game_dir_str) if game_dir_str else Path(shared.cfg.get("game_dir", str(cfg_module.MC_DIR)))
 
-        if shared.cfg.get("version_isolation", True):
-            actual_target = target / "versions" / version_id
-        else:
-            actual_target = target
+        # 版本隔离由 BaseLauncher（libs_dir 检测）和 download_manager（get_version_lib_dir）
+        # 在内部处理，这里统一使用根游戏目录，避免路径重复拼接导致找不到版本文件。
+        actual_target = target
 
         # 清理旧的 natives 和 classpath 缓存
         natives_dir = actual_target / "versions" / version_id / "natives"
@@ -88,6 +87,9 @@ class LaunchManager:
         try:
             # 创建适配器
             launcher = self._select_launcher(version_id, actual_target, account)
+
+            # 版本隔离：复制 Forge 版本专属 jar（安装器生成、不在 JSON 列表里）
+            launcher.copy_forge_version_libs()
 
             # 自动下载缺失库
             await self._download_missing_libs(launcher)

@@ -96,7 +96,9 @@ class DownloadManager:
         if self.current_task and not self.current_task.done():
             return {"error": "已有下载任务在进行中"}
         game_dir = Path(game_dir_str) if game_dir_str else Path(shared.cfg["game_dir"])
-        version_lib_dir = config.get_version_lib_dir(game_dir, version_id)
+        isolated = bool(shared.cfg.get("version_isolation", True))
+        version_lib_dir = config.get_libs_dir(game_dir, version_id, isolated)
+        shared.log_queue.put(f"[版本隔离] {'开启' if isolated else '关闭'}，下载库目录: {version_lib_dir}")
         vm = shared.version_manager
         try:
             data = await vm.get_version_json(version_id, game_dir)

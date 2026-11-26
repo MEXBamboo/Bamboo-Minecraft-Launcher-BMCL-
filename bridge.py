@@ -1,7 +1,9 @@
 from PySide6.QtWidgets import QApplication, QFileDialog
-from PySide6.QtCore import QObject, Slot
+from PySide6.QtCore import QObject, Slot, Signal
 
 class ShellBridge(QObject):
+    downloadModRequested = Signal(str)
+
     @Slot(result=str)
     def openDirectoryDialog(self):
         dialog = QFileDialog()
@@ -26,6 +28,10 @@ class ShellBridge(QObject):
         if dialog.exec():
             return dialog.selectedFiles()[0]
         return ""
+
+    @Slot(str)
+    def downloadMod(self, channel):
+        self.downloadModRequested.emit(channel)
 
     @Slot()
     def quitApp(self):

@@ -53,3 +53,9 @@ def save_config(cfg):
 # 版本专属库目录
 def get_version_lib_dir(game_dir: str | Path, version_id: str) -> Path:
     return Path(game_dir) / "versions" / version_id / "libraries"
+
+# 库目录（受版本隔离开关控制：开启时按版本分目录，关闭时共享主 libraries）
+def get_libs_dir(game_dir: str | Path, version_id: str, isolated: bool = True) -> Path:
+    if isolated:
+        return get_version_lib_dir(game_dir, version_id)
+    return Path(game_dir) / "libraries"

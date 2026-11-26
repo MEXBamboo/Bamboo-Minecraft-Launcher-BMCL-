@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 import uvicorn
 from pydantic import BaseModel
 
@@ -59,6 +59,34 @@ async def index():
     if html_path.exists():
         return html_path.read_text(encoding='utf-8')
     return "<h1>错误：找不到 index.html</h1>"
+
+
+# ---------- qwebchannel.js（桥接脚本，HTTP 页面无法直接加载 qrc:// 资源） ----------
+_qwebchannel_js_cache = None
+
+
+def _load_qwebchannel_js():
+    """从 Qt 资源中读取 qwebchannel.js 内容并缓存（该文件不落盘，需用 QFile 读取）。"""
+    global _qwebchannel_js_cache
+    if _qwebchannel_js_cache is not None:
+        return _qwebchannel_js_cache
+    from PySide6.QtWebChannel import QWebChannel  # noqa: F401  触发资源注册
+    from PySide6.QtCore import QFile, QIODevice
+    f = QFile(":/qtwebchannel/qwebchannel.js")
+    if f.open(QIODevice.OpenModeFlag.ReadOnly):
+        _qwebchannel_js_cache = bytes(f.readAll())
+        f.close()
+    else:
+        _qwebchannel_js_cache = b""
+    return _qwebchannel_js_cache
+
+
+@app.get("/qwebchannel.js")
+async def qwebchannel_js():
+    content = _load_qwebchannel_js()
+    if content:
+        return Response(content=content, media_type="application/javascript")
+    raise HTTPException(404, "qwebchannel.js 未找到")
 
 
 # ---------- 状态 ----------

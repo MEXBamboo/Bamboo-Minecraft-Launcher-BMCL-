@@ -1,6 +1,7 @@
 pyinstaller --name BMCL \
     --windowed \
-    --icon=icon.ico \
+    --icon=BMCL.ico \
+    --uac-admin \
     --add-data "index.html;." \
     --add-data "launcher;launcher" \
     --hidden-import=launcher.base \

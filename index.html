@@ -119,13 +119,10 @@ button.back-btn:hover {
                 <option value="curseforge">CurseForge</option>
                 <option value="modrinth">Modrinth</option>
                 <option value="mcmod">MCMOD.CN</option>
+                <option value="cloud">欸？云朵？</option>
             </select>
-            <div>
-                <label>下载目录:</label>
-                <input type="text" id="mod-dir" style="width:60%;"/>
-                <button onclick="browseModDir()">浏览</button>
-            </div>
-            <p>模组/光影/材质包/整合包搜索（开发中）</p>
+            <p>下载的模组将自动保存到 ./downloads/mods/ 目录</p>
+            <button class="primary" onclick="downloadMod()">下载 Mod</button>
         </div>
     </div>
     <div id="panel-account" class="panel-content" style="display:none;">
@@ -215,7 +212,7 @@ button.back-btn:hover {
     </div>
 </div>
 
-<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="/qwebchannel.js"></script>
 <script>
 (function(){
     var errDiv = document.getElementById('js-error');
@@ -241,11 +238,14 @@ button.back-btn:hover {
     window.closePanel = function(){ document.getElementById('panel-container').classList.remove('active'); };
 
     function initBridge(){
-        if(typeof QWebChannel !== 'undefined' && window.qt && window.qt.webChannelTransport){
-            new QWebChannel(qt.webChannelTransport, function(channel){
-                if(channel && channel.objects) bridge = channel.objects.bridge;
-            });
+        if(typeof QWebChannel === 'undefined'){ return; }
+        if(!window.qt || !window.qt.webChannelTransport){
+            setTimeout(initBridge, 200);
+            return;
         }
+        new QWebChannel(qt.webChannelTransport, function(channel){
+            if(channel && channel.objects) bridge = channel.objects.bridge;
+        });
     }
     initBridge();
 
@@ -443,10 +443,10 @@ window.launchGame = async function(){
         await api('/api/versions/install_official',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({version_id:ver,game_dir:currentGameDir})});
         document.getElementById('game-download-log').innerHTML = '下载已开始';
     };
-    window.browseModDir = async function(){
-        if(!bridge) return alert('文件对话框不可用');
-        var path = await bridge.openDirectoryDialog();
-        if(path) document.getElementById('mod-dir').value = path;
+    window.downloadMod = function(){
+        var channel = (document.getElementById('mod-source') && document.getElementById('mod-source').value) || 'modrinth';
+        if(bridge && typeof bridge.downloadMod === 'function'){ bridge.downloadMod(channel); }
+        else { window.open('https://modrinth.com/mods', '_blank'); }
     };
 
     window.addOffline = async function(){
